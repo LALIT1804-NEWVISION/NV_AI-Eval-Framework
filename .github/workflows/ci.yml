@@ -1,16 +1,39 @@
 name: CI
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main, integration]         #integration added: it merges to main only when green (doc: [main])
+
+permissions:
+  contents: read
 
 jobs:
-  syntax:
+  checks:
     runs-on: ubuntu-latest
+    env:
+      DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+      NV_EVAL_ADAPTER: stub
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
-      - name: Check Python syntax
-        run: python -m compileall -q nv_eval tests
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+          actionlint
+      - name: Every test file imports (catches broken imports early)
+        run: pytest --collect-only -q
+      - name: Framework tests (no LLM)
+        run: pytest -m "not llm" -q
+      - name: Upload Allure results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-ci
+          path: allure-results
