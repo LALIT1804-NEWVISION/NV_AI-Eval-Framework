@@ -1,5 +1,7 @@
 """SK-02: the adapter is built from config, and an unknown adapter name is refused. No app, no network."""
 
+import json
+
 import pytest
 
 from nv_eval.adapters import get_adapter
