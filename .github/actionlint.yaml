@@ -1,0 +1,3 @@
+self-hosted-runner:
+  labels:
+    - ollama                    # the self-hosted runner that has the judge models

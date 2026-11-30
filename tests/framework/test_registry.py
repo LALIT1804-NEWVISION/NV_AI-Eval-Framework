@@ -1,0 +1,113 @@
+"""SK-06: the registry turns metric names into ready metrics, with pass marks only from config."""
+
+import pytest
+from deepeval.metrics import AnswerRelevancyMetric, BaseMetric, FaithfulnessMetric
+from deepeval.models import OllamaModel
+
+from nv_eval.config import load_settings
+from nv_eval.judges.provider import get_judge
+from nv_eval.metrics import registry
+from nv_eval.metrics.registry import build_metrics, register_metric, registered_metrics
+
+UNREACHABLE = "http://127.0.0.1:9"  # nothing listens here, so these tests prove no Ollama server is needed
+
+
+@pytest.fixture
+def offline_judge():
+    """A real OllamaModel built from config. Building it does not contact the server (SK-04)."""
+    settings = load_settings()
+    settings["judge"]["base_url"] = UNREACHABLE
+    return get_judge(settings)  # tests/framework/conftest.py restores the env var get_judge() sets
+
+
+@pytest.fixture
+def isolated_registry(monkeypatch):
+    """Registering a builder changes the module-level dict, which lives for the whole pytest process.
+    The test registers into a copy; monkeypatch puts the original dict back afterwards, so no name leaks
+    into later tests, and running the test again in the same process doesn't hit "already registered"."""
+    monkeypatch.setattr(registry, "_BUILDERS", dict(registry._BUILDERS))
+
+
+class ConstantMetric(BaseMetric):
+    """The smallest custom metric (architecture decision 13). Arguments have defaults because DeepEval
+    re-creates metric objects in evaluate()."""
+
+    def __init__(self, threshold: float = 0.5, score: float = 1.0):
+        self.threshold = threshold
+        self._fixed = score
+
+    def measure(self, test_case, *args, **kwargs):
+        self.score = self._fixed
+        self.success = self.score >= self.threshold
+        return self.score
+
+    async def a_measure(self, test_case, *args, **kwargs):
+        return self.measure(test_case)
+
+    def is_successful(self):
+        return self.success
+
+    @property
+    def __name__(self):
+        return "Constant"
+
+
+def test_both_rag_metrics_registered():
+    # == and not "in": a name left behind by another test would fail this
+    assert registered_metrics() == ["answer_relevancy", "faithfulness"]
+
+
+def test_config_threshold_lands_on_metric(offline_judge):
+    (metric,) = build_metrics(["answer_relevancy"], offline_judge, {"answer_relevancy": 0.8})
+    assert isinstance(metric, AnswerRelevancyMetric)
+    assert metric.threshold == 0.8
+
+
+def test_unknown_metric_raises_and_lists_registered(offline_judge):
+    with pytest.raises(KeyError, match="Unknown metric 'faithfulnes'.*answer_relevancy, faithfulness"):
+        build_metrics(["faithfulnes"], offline_judge, {"faithfulnes": 0.7})
+
+
+def test_missing_threshold_raises_no_default(offline_judge):
+    with pytest.raises(KeyError, match="No threshold for metric 'faithfulness'.*answer_relevancy, faithfulness"):
+        build_metrics(["faithfulness"], offline_judge, {"answer_relevancy": 0.7})
+
+
+def test_custom_builder_can_be_registered(isolated_registry, offline_judge):
+    @register_metric("test_only_constant")
+    def _constant(judge, threshold):
+        return ConstantMetric(threshold=threshold)
+
+    assert "test_only_constant" in registered_metrics()
+    (metric,) = build_metrics(["test_only_constant"], offline_judge, {"test_only_constant": 0.9})
+    assert isinstance(metric, ConstantMetric)
+    assert metric.threshold == 0.9
+
+
+def test_same_name_twice_raises(isolated_registry):
+    with pytest.raises(ValueError, match="'faithfulness' is already registered"):
+
+        @register_metric("faithfulness")
+        def _again(judge, threshold):
+            return None
+
+    @register_metric("test_only_twice")
+    def _first(judge, threshold):
+        return None
+
+    with pytest.raises(ValueError, match="'test_only_twice' is already registered"):
+
+        @register_metric("test_only_twice")
+        def _second(judge, threshold):
+            return None
+
+
+def test_real_ollama_judge_reaches_both_metrics_without_ollama(offline_judge):
+    assert isinstance(offline_judge, OllamaModel)
+    thresholds = {"answer_relevancy": 0.7, "faithfulness": 0.7}
+    relevancy, faithfulness = build_metrics(["answer_relevancy", "faithfulness"], offline_judge, thresholds)
+    assert isinstance(relevancy, AnswerRelevancyMetric)
+    assert isinstance(faithfulness, FaithfulnessMetric)
+    for metric in (relevancy, faithfulness):
+        assert metric.model is offline_judge  # the judge arrives only through the builder argument
+        assert metric.async_mode is False
