@@ -2,8 +2,8 @@
 
 import pytest
 
-from nv_eval.adapters import get_adapter
-from nv_eval.adapters.base import AppResponse
+from nv_eval.adapterz import get_adapter
+from nv_eval.adapterz.base import AppResponse
 from nv_eval.config import load_settings
 
 
