@@ -55,8 +55,13 @@ class FixedScoreMetric(BaseMetric):
         return self.name
 
 
-GOLDEN = Golden(name="GATE-001", input="What colors does the iPhone 16 come in?", expected_output="Black, White")
-BANANA = StubAdapter(answer="banana banana banana").ask(GOLDEN.input)
+QUESTION = "What colors does the iPhone 16 come in?"
+BANANA = StubAdapter(answer="banana banana banana").ask(QUESTION)
+
+
+def golden(number: int) -> Golden:
+    """One golden id per test (GATE-001, GATE-002, ...), so each test has its own title in the Allure report."""
+    return Golden(name=f"GATE-{number:03d}", input=QUESTION, expected_output="Black, White")
 
 
 @pytest.fixture
@@ -75,12 +80,12 @@ def attached(monkeypatch):
 
 def test_score_zero_fails(attached):
     with pytest.raises(AssertionError):
-        gate.check(GOLDEN, BANANA, [FixedScoreMetric(fixed_score=0.0, threshold=0.5)])
+        gate.check(golden(1), BANANA, [FixedScoreMetric(fixed_score=0.0, threshold=0.5)])
     assert [row["status"] for row in attached[0]] == ["Fail"]
 
 
 def test_score_equal_to_threshold_passes(attached):
-    rows = gate.check(GOLDEN, BANANA, [FixedScoreMetric(fixed_score=0.5, threshold=0.5)])
+    rows = gate.check(golden(2), BANANA, [FixedScoreMetric(fixed_score=0.5, threshold=0.5)])
     pass_row = {"metric": "FixedScore", "score": 0.5, "threshold": 0.5, "status": "Pass", "reason": "fixed score 0.5"}
     assert rows == [pass_row]
     assert attached == [rows]
@@ -88,18 +93,18 @@ def test_score_equal_to_threshold_passes(attached):
 
 def test_one_pass_one_fail_fails():
     with pytest.raises(AssertionError):
-        gate.check(GOLDEN, BANANA, [FixedScoreMetric(fixed_score=0.9), FixedScoreMetric(fixed_score=0.1)])
+        gate.check(golden(3), BANANA, [FixedScoreMetric(fixed_score=0.9), FixedScoreMetric(fixed_score=0.1)])
 
 
 def test_empty_metric_list_raises_value_error():
     with pytest.raises(ValueError, match="no metrics"):
-        gate.check(GOLDEN, BANANA, [])
+        gate.check(golden(4), BANANA, [])
 
 
 def test_timeout_is_error_not_fail(attached):
     timeout = TimeoutError("judge did not answer within 120 s")
     with pytest.raises(TimeoutError) as raised:
-        gate.check(GOLDEN, BANANA, [FixedScoreMetric(raise_error=timeout)])
+        gate.check(golden(5), BANANA, [FixedScoreMetric(raise_error=timeout)])
     assert raised.value is timeout  # re-raised unchanged, not turned into an AssertionError
     assert attached[0][0]["status"] == "Error"
     assert attached[0][0]["reason"] == "TimeoutError: judge did not answer within 120 s"
@@ -111,7 +116,7 @@ def test_rows_show_pass_and_fail(attached):
         FixedScoreMetric(fixed_score=0.1, name="Low"),
     ]
     with pytest.raises(AssertionError):
-        gate.check(GOLDEN, BANANA, metrics)
+        gate.check(golden(6), BANANA, metrics)
     assert [(row["metric"], row["score"], row["threshold"], row["status"]) for row in attached[0]] == [
         ("High", 0.9, 0.5, "Pass"),
         ("Low", 0.1, 0.5, "Fail"),
@@ -127,7 +132,7 @@ def test_metrics_after_an_error_are_not_run(attached):
         FixedScoreMetric(fixed_score=0.9, name="Third"),
     ]
     with pytest.raises(ConnectionError):
-        gate.check(GOLDEN, BANANA, metrics)
+        gate.check(golden(7), BANANA, metrics)
     assert [(row["metric"], row["status"]) for row in attached[0]] == [
         ("First", "Pass"),
         ("Second", "Error"),
@@ -135,3 +140,13 @@ def test_metrics_after_an_error_are_not_run(attached):
     ]
     assert attached[0][1]["reason"] == "ConnectionError: judge refused the connection"
     assert attached[0][2]["reason"] == "not run: stopped after Second errored"
+
+
+def test_reused_metric_does_not_keep_an_old_score(attached):
+    metric = FixedScoreMetric(fixed_score=0.9)
+    gate.check(golden(8), BANANA, [metric])  # first run: Pass with 0.9
+    metric.raise_error = TimeoutError("judge did not answer within 120 s")
+    with pytest.raises(TimeoutError):
+        gate.check(golden(8), BANANA, [metric])  # same object, next run errors before scoring
+    assert attached[1][0]["status"] == "Error"  # not the stale Pass left over from the first run
+    assert attached[1][0]["score"] is None
