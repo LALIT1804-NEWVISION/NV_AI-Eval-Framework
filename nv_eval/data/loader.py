@@ -2,7 +2,7 @@
 
 Module docstring line above from Lalit Gupta's 13 Nov scaffold. SK-05 fills it in: this file is the only public
 surface of nv_eval.data. Other tasks import load_goldens() and select() from here, never from validator.py or
-normalizer.py, which are private helpers (split out after the 25 Nov data-layer diagram review).
+normalizer.py, which are private helpers (split out after the 25 Nov review of Lalit Gupta's data-layer diagram).
 Goldens are reviewed data with permanent ids (architecture decisions 6 and 10). DeepEval's own
 EvaluationDataset.add_goldens_from_json_file is not used: it drops id, metrics, category, priority and tags, and it
 checks no keys.

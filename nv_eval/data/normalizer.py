@@ -1,7 +1,7 @@
 """One validated golden record to a DeepEval Golden (SK-05 step 3). Private to nv_eval.data: import from loader.
 
-Split out of loader.py after the 25 Nov data-layer diagram review. DeepEval 4.1.5's Golden has no id field, and
-Golden(id=...) is accepted and silently dropped, so the id goes to Golden.name. Our own fields go to
+Split out of loader.py after the 25 Nov review of Lalit Gupta's data-layer diagram. DeepEval 4.1.5's Golden has no
+id field, and Golden(id=...) is accepted and silently dropped, so the id goes to Golden.name. Our own fields go to
 additional_metadata. notes is for reviewers only and stays in the file.
 """
 

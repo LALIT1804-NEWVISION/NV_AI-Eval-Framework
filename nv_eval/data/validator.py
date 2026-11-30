@@ -1,7 +1,8 @@
 """Rejection rules for golden files (SK-05 step 2). Private to nv_eval.data: import from nv_eval.data.loader.
 
-Split out of loader.py after the 25 Nov data-layer diagram review. The rules are the ones in the tasks doc, unchanged:
-every check raises ValueError naming the file and the golden, so a bad golden stops the run at collection.
+Split out of loader.py after the 25 Nov review of Lalit Gupta's data-layer diagram. The rules are the ones in the
+tasks doc, unchanged: every check raises ValueError naming the file and the golden, so a bad golden stops the run at
+collection.
 """
 
 ALLOWED_KEYS = frozenset(
