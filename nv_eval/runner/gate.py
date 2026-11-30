@@ -7,8 +7,9 @@ outcome attaches the metric table. Fail vs Error and the "not run" rows come fro
 Module docstring's first line: Lalit Gupta's scaffold.
 """
 
-from deepeval import assert_test
+from deepeval import evaluate
 from deepeval.dataset import Golden
+from deepeval.evaluate import CacheConfig
 from deepeval.test_case import LLMTestCase
 from tenacity import RetryError
 
@@ -60,7 +61,7 @@ def check(golden, response, metrics) -> list[dict]:
     report.attach_exchange(golden, response)
     error = None
     try:
-        assert_test(build_test_case(golden, response), metrics, run_async=False)
+        evaluate([build_test_case(golden, response)], metrics, cache_config=CacheConfig(write_cache=False))
     except AssertionError:
         raise  # Fail: a score below its threshold
     except Exception as exc:  # Error: the check did not run
