@@ -1,0 +1,9 @@
+[
+  {
+    "id": "AGENT-ARG-001",
+    "input": "Use Wikipedia to find the capital of Japan.",
+    "expected_output": "Tokyo is the capital of Japan.",
+    "metrics": ["argument_correctness"],
+    "priority": "high"
+  }
+]

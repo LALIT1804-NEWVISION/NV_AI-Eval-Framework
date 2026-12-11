@@ -19,9 +19,16 @@ from nv_eval.data.normalizer import to_golden
 from nv_eval.data.validator import validate_records
 
 
-def load_goldens(path, metric_names: set[str] | None = None) -> list[Golden]:
+def load_goldens(
+    path,
+    metric_names: set[str] | None = None,
+    *,
+    allow_missing_runtime_fields: bool = True,
+) -> list[Golden]:
     """Load one golden file. Raises ValueError naming the file and the golden for any rule break.
 
+    Runtime answer and retrieval fields may be absent from static test data. Set
+    allow_missing_runtime_fields=False to validate a saved evaluation snapshot instead.
     With metric_names (normally set(registered_metrics())), every metric name is checked too, and no tag may be a
     metric name. Without it, metric names are not checked."""
     path = Path(path)
@@ -30,7 +37,7 @@ def load_goldens(path, metric_names: set[str] | None = None) -> list[Golden]:
         records = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         raise ValueError(f"{source}: not valid JSON: {error}") from error
-    validate_records(records, source, metric_names)
+    validate_records(records, source, metric_names, allow_missing_runtime_fields=allow_missing_runtime_fields)
     return [to_golden(record, source) for record in records]
 
 

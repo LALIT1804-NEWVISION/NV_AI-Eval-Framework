@@ -1,8 +1,18 @@
 """SK-06: the registry turns metric names into ready metrics, with pass marks only from config."""
 
 import pytest
-from deepeval.metrics import AnswerRelevancyMetric, BaseMetric, FaithfulnessMetric
+from deepeval.metrics import (
+    AnswerRelevancyMetric,
+    ArgumentCorrectnessMetric,
+    BaseMetric,
+    ContextualPrecisionMetric,
+    ContextualRecallMetric,
+    FaithfulnessMetric,
+    GEval,
+    TaskCompletionMetric,
+)
 from deepeval.models import OllamaModel
+from deepeval.test_case import LLMTestCase, SingleTurnParams, ToolCall
 
 from nv_eval.config import load_settings
 from nv_eval.judges.provider import get_judge
@@ -52,9 +62,17 @@ class ConstantMetric(BaseMetric):
         return "Constant"
 
 
-def test_both_rag_metrics_registered():
+def test_all_metrics_registered():
     # == and not "in": a name left behind by another test would fail this
-    assert registered_metrics() == ["answer_relevancy", "faithfulness"]
+    assert registered_metrics() == [
+        "argument_correctness",
+        "answer_relevancy",
+        "contextual_precision",
+        "contextual_recall",
+        "faithfulness",
+        "plan_adherence",
+        "task_completion",
+    ]
 
 
 def test_config_threshold_lands_on_metric(offline_judge):
@@ -64,12 +82,24 @@ def test_config_threshold_lands_on_metric(offline_judge):
 
 
 def test_unknown_metric_raises_and_lists_registered(offline_judge):
-    with pytest.raises(KeyError, match="Unknown metric 'faithfulnes'.*answer_relevancy, faithfulness"):
+    with pytest.raises(
+        KeyError,
+        match=(
+            "Unknown metric 'faithfulnes'.*argument_correctness, answer_relevancy, contextual_precision, "
+            "contextual_recall, faithfulness, plan_adherence, task_completion"
+        ),
+    ):
         build_metrics(["faithfulnes"], offline_judge, {"faithfulnes": 0.7})
 
 
 def test_missing_threshold_raises_no_default(offline_judge):
-    with pytest.raises(KeyError, match="No threshold for metric 'faithfulness'.*answer_relevancy, faithfulness"):
+    with pytest.raises(
+        KeyError,
+        match=(
+            "No threshold for metric 'faithfulness'.*argument_correctness, answer_relevancy, contextual_precision, "
+            "contextual_recall, faithfulness, plan_adherence, task_completion"
+        )
+    ):
         build_metrics(["faithfulness"], offline_judge, {"answer_relevancy": 0.7})
 
 
@@ -111,3 +141,74 @@ def test_real_ollama_judge_reaches_both_metrics_without_ollama(offline_judge):
     for metric in (relevancy, faithfulness):
         assert metric.model is offline_judge  # the judge arrives only through the builder argument
         assert metric.async_mode is False
+
+
+def test_contextual_metrics_use_configured_judge_and_thresholds(offline_judge):
+    precision, recall = build_metrics(
+        ["contextual_precision", "contextual_recall"],
+        offline_judge,
+        {"contextual_precision": 0.7, "contextual_recall": 0.7},
+    )
+
+    assert isinstance(precision, ContextualPrecisionMetric)
+    assert precision.threshold == 0.7
+    assert precision.model is offline_judge
+    assert precision.async_mode is False
+    assert isinstance(recall, ContextualRecallMetric)
+    assert recall.threshold == 0.7
+    assert recall.model is offline_judge
+    assert recall.async_mode is False
+
+
+def test_argument_correctness_uses_configured_judge_and_threshold(offline_judge):
+    (metric,) = build_metrics(
+        ["argument_correctness"],
+        offline_judge,
+        {"argument_correctness": 0.7},
+    )
+
+    assert isinstance(metric, ArgumentCorrectnessMetric)
+    assert metric.threshold == 0.7
+    assert metric.model is offline_judge
+    assert metric.async_mode is False
+
+
+def test_task_and_plan_metrics_use_configured_judge_and_thresholds(offline_judge):
+    task, plan = build_metrics(
+        ["task_completion", "plan_adherence"],
+        offline_judge,
+        {"task_completion": 0.7, "plan_adherence": 0.7},
+    )
+
+    assert isinstance(task, TaskCompletionMetric)
+    assert task.threshold == 0.7
+    assert task.model is offline_judge
+    assert isinstance(plan, GEval)
+    assert plan.threshold == 0.7
+    assert plan.model is offline_judge
+    assert SingleTurnParams.METADATA in plan.evaluation_params
+    assert SingleTurnParams.TOOLS_CALLED in plan.evaluation_params
+
+
+def test_task_and_plan_metrics_consume_the_live_test_case_without_calling_a_judge(monkeypatch, offline_judge):
+    task, plan = build_metrics(
+        ["task_completion", "plan_adherence"],
+        offline_judge,
+        {"task_completion": 0.7, "plan_adherence": 0.7},
+    )
+    test_case = LLMTestCase(
+        input="Explain program evaluation.",
+        actual_output="It is a systematic assessment.",
+        tools_called=[ToolCall(name="wikipedia_search", input_parameters={"query": "program evaluation"})],
+        metadata={
+            "reference_steps": ["Search for a source.", "Use it to answer."],
+            "tool_results": [{"name": "wikipedia_search", "content": "A systematic assessment."}],
+        },
+    )
+    monkeypatch.setattr(task, "_extract_task_and_outcome", lambda _: ("Explain program evaluation.", "Completed."))
+    monkeypatch.setattr(task, "_generate_verdicts", lambda: (1.0, "The task was completed."))
+    monkeypatch.setattr(plan, "_generate_evaluation_steps", lambda _: plan.evaluation_steps)
+    monkeypatch.setattr(plan, "_evaluate", lambda *args, **kwargs: (8, "The visible steps were followed."))
+
+    assert task.measure(test_case) == 1.0
+    assert plan.measure(test_case) == 0.8

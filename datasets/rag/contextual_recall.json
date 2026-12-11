@@ -1,0 +1,10 @@
+[
+  {
+    "id": "TC_ID:002",
+    "input": "How do I apply for leave?",
+    "expected_output": "Check your company's HR guidelines or use the leave management system to submit a leave request.",
+    "metrics": [
+      "contextual_recall"
+    ]
+  }
+]

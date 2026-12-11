@@ -2,8 +2,8 @@
 
 Module docstring line above from Lalit Gupta's 13 Nov scaffold. SK-06 fills it in: this is the one place that turns a
 metric name into a ready DeepEval metric, with its pass mark taken from config (architecture decisions 5 and 13).
-Builders live in one file per area (metrics/rag.py, ...) and register themselves with @register_metric. This file
-imports none of them and no metric class, so it never depends on an area file, and a new metric never edits it.
+Each metric builder lives in its own module and registers itself with @register_metric. Area modules import those
+builders; this file imports no metric modules, so adding a metric does not require changing the registry.
 """
 
 from collections.abc import Callable

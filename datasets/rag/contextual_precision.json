@@ -1,0 +1,10 @@
+[
+  {
+    "id": "TC_ID:003",
+    "input": "Can I install personal software on my company laptop?",
+    "expected_output": "No, it's generally not recommended to install personal software on a company laptop. Always follow your company's\nIT policies and use the designated tools and applications.",
+    "metrics": [
+      "contextual_precision"
+    ]
+  }
+]

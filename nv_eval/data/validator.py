@@ -6,12 +6,31 @@ collection.
 """
 
 ALLOWED_KEYS = frozenset(
-    {"id", "input", "expected_output", "context", "metrics", "category", "priority", "tags", "notes"}
+    {
+        "id",
+        "input",
+        "actual_output",
+        "expected_output",
+        "retrieval_context",
+        "reference_steps",
+        "context",
+        "metrics",
+        "category",
+        "priority",
+        "tags",
+        "notes",
+    }
 )
 PRIORITIES = ("high", "medium", "low")
 
 
-def validate_records(records, source: str, metric_names: set[str] | None = None) -> None:
+def validate_records(
+    records,
+    source: str,
+    metric_names: set[str] | None = None,
+    *,
+    allow_missing_runtime_fields: bool = False,
+) -> None:
     """Check every record of one file. source is the file as shown in messages.
 
     Only ids inside this file are compared; the "every dataset loads" test checks ids across files."""
@@ -26,9 +45,14 @@ def validate_records(records, source: str, metric_names: set[str] | None = None)
         seen.add(golden_id)
         _check_keys(record, where)
         _check_input(record, where)
+        _check_actual_output(record, where)
+        _check_expected_output(record, where)
+        _check_retrieval_context(record, where)
+        _check_reference_steps(record, where)
         _check_priority(record, where)
         _check_tags(record, where)
         _check_metrics(record, where, metric_names)
+        _check_metric_evidence(record, where, allow_missing_runtime_fields)
 
 
 def _check_id(record, index: int, source: str) -> str:
@@ -44,8 +68,6 @@ def _check_keys(record: dict, where: str) -> None:
     unknown = sorted(set(record) - ALLOWED_KEYS)
     if unknown:
         message = f"{where}: unknown key(s) {unknown}. Allowed: {sorted(ALLOWED_KEYS)}."
-        if "retrieval_context" in unknown:
-            message += " retrieval_context comes from the app at run time, never from the file."
         raise ValueError(message)
 
 
@@ -53,6 +75,36 @@ def _check_input(record: dict, where: str) -> None:
     value = record.get("input")
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{where}: input is missing or empty")
+
+
+def _check_actual_output(record: dict, where: str) -> None:
+    if "actual_output" in record and (
+        not isinstance(record["actual_output"], str) or not record["actual_output"].strip()
+    ):
+        raise ValueError(f"{where}: actual_output must be a non-empty string")
+
+
+def _check_expected_output(record: dict, where: str) -> None:
+    if "expected_output" in record and (
+        not isinstance(record["expected_output"], str) or not record["expected_output"].strip()
+    ):
+        raise ValueError(f"{where}: expected_output must be a non-empty string")
+
+
+def _check_retrieval_context(record: dict, where: str) -> None:
+    if "retrieval_context" not in record:
+        return
+    context = record["retrieval_context"]
+    if not isinstance(context, list) or not all(isinstance(item, str) and item.strip() for item in context):
+        raise ValueError(f"{where}: retrieval_context must be a list of non-empty strings")
+
+
+def _check_reference_steps(record: dict, where: str) -> None:
+    if "reference_steps" not in record:
+        return
+    steps = record["reference_steps"]
+    if not isinstance(steps, list) or not steps or not all(isinstance(step, str) and step.strip() for step in steps):
+        raise ValueError(f"{where}: reference_steps must be a non-empty list of non-empty strings")
 
 
 def _check_priority(record: dict, where: str) -> None:
@@ -81,3 +133,21 @@ def _check_metrics(record: dict, where: str, metric_names: set[str] | None) -> N
     tag_metrics = [tag for tag in record.get("tags") or [] if tag in metric_names]
     if tag_metrics:
         raise ValueError(f"{where}: tag(s) {tag_metrics} are metric names; put metrics in metrics, not tags")
+
+
+def _check_metric_evidence(record: dict, where: str, allow_missing_runtime_fields: bool = False) -> None:
+    metrics = record["metrics"]
+    if "task_completion" in metrics and not record.get("expected_output"):
+        raise ValueError(f"{where}: task_completion requires expected_output")
+    rag_metrics = {"answer_relevancy", "contextual_precision", "contextual_recall", "faithfulness"}
+    if rag_metrics.intersection(metrics) and not record.get("actual_output") and not allow_missing_runtime_fields:
+        raise ValueError(f"{where}: RAG metrics require actual_output")
+    if {"contextual_precision", "contextual_recall"}.intersection(metrics):
+        if not record.get("expected_output"):
+            raise ValueError(f"{where}: contextual_precision and contextual_recall require expected_output")
+        if "retrieval_context" not in record and not allow_missing_runtime_fields:
+            raise ValueError(f"{where}: contextual_precision and contextual_recall require retrieval_context")
+    if "faithfulness" in metrics and "retrieval_context" not in record and not allow_missing_runtime_fields:
+        raise ValueError(f"{where}: faithfulness requires retrieval_context")
+    if "plan_adherence" in metrics and "reference_steps" not in record:
+        raise ValueError(f"{where}: plan_adherence requires reference_steps")

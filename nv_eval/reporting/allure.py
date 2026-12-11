@@ -30,15 +30,39 @@ def attach_exchange(golden, response) -> None:
     if tags:
         allure.dynamic.tag(*tags)
     allure.attach(golden.input, name="Input", attachment_type=allure.attachment_type.TEXT)
+    if response.question is not None:
+        allure.attach(response.question, name="AUT question", attachment_type=allure.attachment_type.TEXT)
+    if response.session_id is not None:
+        allure.attach(response.session_id, name="Session ID", attachment_type=allure.attachment_type.TEXT)
     allure.attach(response.actual_output, name="Actual output", attachment_type=allure.attachment_type.TEXT)
     if golden.expected_output is not None:  # optional in a golden
         allure.attach(golden.expected_output, name="Expected output", attachment_type=allure.attachment_type.TEXT)
+    if response.tools_called is not None:
+        _attach_json(
+            [tool.model_dump(mode="json") for tool in response.tools_called],
+            name="Actual tool calls",
+        )
+    reference_steps = meta.get("reference_steps")
+    if reference_steps is not None:
+        _attach_json(reference_steps, name="Reference steps")
+    if response.tool_results is not None:
+        _attach_json(response.tool_results, name="Actual tool results")
+    elif isinstance(response.raw, dict) and "tool_results" in response.raw:
+        _attach_json(response.raw["tool_results"], name="Actual tool results")
     if response.retrieval_context is not None:  # None = the app retrieved nothing
         allure.attach(
             json.dumps(response.retrieval_context, indent=2, ensure_ascii=False),
             name="Retrieval context",
             attachment_type=allure.attachment_type.JSON,
         )
+
+
+def _attach_json(value, name: str) -> None:
+    allure.attach(
+        json.dumps(value, indent=2, ensure_ascii=False),
+        name=name,
+        attachment_type=allure.attachment_type.JSON,
+    )
 
 
 def attach_metric_table(rows: list[dict]) -> None:

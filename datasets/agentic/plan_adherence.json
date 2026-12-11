@@ -1,0 +1,14 @@
+[
+  {
+    "id": "AGENT-PA-001",
+    "input": "Use Wikipedia to find one cause of the French Revolution.",
+    "expected_output": "One cause of the French Revolution was severe financial inequality between the social classes.",
+    "reference_steps": [
+      "Search Wikipedia for a cause of the French Revolution.",
+      "Identify one cause in the search result.",
+      "Give the cause in the answer."
+    ],
+    "metrics": ["plan_adherence"],
+    "priority": "high"
+  }
+]

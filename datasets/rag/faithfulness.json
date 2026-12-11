@@ -1,0 +1,10 @@
+[
+  {
+    "id": "TC_ID: 001",
+    "input": "What should I do if I lose my company laptop?",
+    "expected_output": "Losing a company laptop can be a serious security risk, so it's important to act quickly and efficiently. Here are\nthe steps you should take:\n\n1. **Report the Loss**: Immediately inform your supervisor or the relevant IT department about the loss. They can\ninitiate the necessary procedures to secure your data and possibly retrieve the device.\n\n2. **Remote Wipe**: Most company laptops are equipped with remote wipe capabilities, which can be used to erase\nthe data on the device before it is found. Your IT department should be able to initiate this process from a\ncentral location.\n\n3. **Secure Login Information**: Change any passwords or PINs associated with the laptop to prevent unauthorized\naccess to your company's data. Additionally, change your account passwords and any other sensitive credentials.\n\n4. **Inform Colleagues and Partners**: Alert any colleagues who might have shared documents or sensitive\ninformation with you on the laptop. Inform them about the loss so they can take necessary precautions.\n\n5. **Check with the Police**: Report the loss to the local police if the laptop contained sensitive or\nconfidential information. This can help you in recovering the laptop and can be useful in legal and insurance\nclaims.\n\n6. **Update Your Contact Information**: Make sure your latest contact information is on file with your company.\nThis can be useful for follow-up information or for retrieving the laptop if it is found.\n\n7. **Review Security Practices**: This incident is a good opportunity to review and strengthen your company’s\nsecurity policies. Consider how to better secure sensitive data, implement more robust data backup solutions, and\npossibly enhance employee training on security practices.\n\n8. **Review Insurance Claims**: If you have insurance coverage, inform your insurance provider about the loss as\nsoon as possible. They can guide you through the process of filing a claim.",
+    "metrics": [
+      "faithfulness"
+    ]
+  }
+]

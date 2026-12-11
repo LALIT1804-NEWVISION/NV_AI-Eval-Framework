@@ -1,0 +1,10 @@
+[
+  {
+    "id": "TC_ID:004",
+    "input": "What should I do if I receive a suspicious email?",
+    "expected_output": "Do not open attachments or click on links in the email, and report it to your IT or security team immediately.",
+    "metrics": [
+      "answer_relevancy"
+    ]
+  }
+]

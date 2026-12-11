@@ -3,19 +3,15 @@
 #
 #   * Personal overrides go in config/local.yaml (git-ignored); it is merged on top of this file.
 #   * Secrets never go here: put them in .env and refer to the variable name.
-#   * Set NV_EVAL_ADAPTER=stub to run without any app (CI does this).
+#   * Set NV_EVAL_ADAPTER=stub to run without an app (CI does this).
 # =====================================================================================
 
 
 # -------------------------------------------------------------------------------------
-# WHERE THE MODELS RUN (Ollama server)
+# WHERE THE JUDGE MODEL RUNS (Ollama server)
 #
-# Both the judge and the RAG demo's answering model are served by Ollama, a small
-# server that runs local models. The framework only needs its web address below.
-#
-# WHO NEEDS A MODEL?
-#   Only the real AI tests:  pytest -m llm   (SK-03 real call, SK-04 smoke script, SK-09).
-#   Offline tests and CI (pytest -m "not llm") need no model and no Ollama.
+# The judge uses a local Ollama model. The AUT is configured separately under adapter.aut_api.
+# Offline framework tests and CI (pytest -m "not llm") need no model and no Ollama.
 #
 # -------- OPTION A (default): Ollama on your own laptop --------------------------------
 #   1. Install Ollama
@@ -32,8 +28,8 @@
 # -------- OPTION B: one shared machine for the whole team ------------------------------
 #   Nobody else installs anything. To switch: comment out the Option A line below and
 #   uncomment the Option B line, putting in the shared machine's address.
-#   (One person only? Put `judge: {base_url: ...}` and `adapter: {rag_demo: {base_url: ...}}`
-#    in your config/local.yaml instead, so the team default stays unchanged.)
+#   (One person only? Put `judge: {base_url: ...}` in config/local.yaml instead,
+#    so the team default stays unchanged.)
 #
 #   On the shared machine (once):
 #     1. Install Ollama and pull qwen2.5:7b as in Option A.
@@ -57,26 +53,35 @@ ollama_url: &ollama_url "http://localhost:11434"                  # OPTION A: yo
 # APP UNDER TEST (adapter): which app the tests talk to
 # -------------------------------------------------------------------------------------
 adapter:
-  name: rag_demo                # stub | rag_demo     (chatbot added by SK-13)
+  name: aut_api                 # aut_api | stub
+  aut_api:
+    base_url: "http://127.0.0.1:8000"
+    chat_path: "/api/v1/chat"
+    timeout_seconds: 180
+    api_key_env: AUT_API_KEY
+    session_prefix: rag-eval
+    request_fields:
+      question: question
+      session_id: session_id
+    response_fields:
+      answer: answer
+      session_id: session_id
+      retrieval_context: retrieved_context
+      tool_calls: tool_calls
+      tool_results: tool_results
+      tool_call_name: name
+      tool_call_arguments: args
   stub:
     answer: "This is a fixed stub answer."
-  rag_demo:
-    document_path: "apps/rag_demo/documents/ecommerce.txt"
-    model: "qwen2.5:7b"         # the demo app's own answering model (not the judge)
-    base_url: *ollama_url
-    chunk_size: 1
-    use_vector_db: false        # true = also search Chroma: pip install -e ".[vector]"; downloads an embedding model on first use
-    vector_db_path: ".cache/rag_demo_db"
-  # chatbot:                    # PLACEHOLDER (SK-13): filled when the chatbot's API details arrive
 
 
 # -------------------------------------------------------------------------------------
-# JUDGE: the model that scores answers. Not decided yet; qwen2.5:7b on Ollama is the
-# starting point. Changing judge = edit this section only (SK-04).
+# JUDGE: the model that scores answers. The current judge is qwen2.5:7b on Ollama.
+# Change the judge by editing this section only.
 # -------------------------------------------------------------------------------------
 judge:
   provider: ollama              # ollama   (azure_openai: added only if the judge decision picks it)
-  model: "qwen2.5:7b"           # the old repo judged with qwen2.5:3b; SK-09 runs help compare
+  model: "qwen2.5:7b"
   base_url: *ollama_url
   temperature: 0
   timeout_seconds: 120          # per judge request
@@ -87,7 +92,12 @@ judge:
 # PASS MARKS: the gate reads these. Starting values until threshold calibration.
 # -------------------------------------------------------------------------------------
 thresholds:
+  argument_correctness: 0.7
   answer_relevancy: 0.7
+  contextual_precision: 0.7
+  contextual_recall: 0.7
   faithfulness: 0.7
+  plan_adherence: 0.7
+  task_completion: 0.7
 
 datasets_dir: "datasets"

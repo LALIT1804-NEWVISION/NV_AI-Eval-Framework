@@ -1,13 +1,12 @@
 """Adapter registry: config picks which app the tests talk to (architecture decision 3)."""
 
+from nv_eval.adapters.aut_api import AUTTestDataAdapter
 from nv_eval.adapters.base import BaseAdapter
-from nv_eval.adapters.rag_demo import RagDemoAdapter
 from nv_eval.adapters.stub import StubAdapter
 
 ADAPTERS: dict[str, type[BaseAdapter]] = {
+    "aut_api": AUTTestDataAdapter,
     "stub": StubAdapter,
-    "rag_demo": RagDemoAdapter,
-    # "chatbot": ChatbotAdapter,  # SK-13: added when the chatbot's API details arrive
 }
 
 

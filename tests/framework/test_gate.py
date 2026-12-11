@@ -7,9 +7,13 @@ Module docstring's first line: Lalit Gupta's scaffold.
 
 import pytest
 from deepeval.dataset import Golden
+from deepeval.metrics import GEval, TaskCompletionMetric
 from deepeval.metrics.base_metric import BaseMetric
+from deepeval.test_case import ToolCall
 
+from nv_eval.adapters.base import AppResponse
 from nv_eval.adapters.stub import StubAdapter
+from nv_eval.metrics.registry import build_metrics
 from nv_eval.runner import gate
 
 
@@ -99,6 +103,108 @@ def test_one_pass_one_fail_fails():
 def test_empty_metric_list_raises_value_error():
     with pytest.raises(ValueError, match="no metrics"):
         gate.check(golden(4), BANANA, [])
+
+
+def test_build_test_case_passes_reference_steps_and_tool_results():
+    case_golden = Golden(
+        name="PLAN-001",
+        input="Do a task",
+        expected_output="The expected answer",
+        additional_metadata={"reference_steps": ["Search", "Answer"]},
+    )
+    response = AppResponse(
+        actual_output="The actual answer",
+        tools_called=[],
+        raw={"tool_results": [{"name": "search", "content": "result"}]},
+    )
+
+    test_case = gate.build_test_case(case_golden, response)
+
+    assert test_case.metadata == {
+        "reference_steps": ["Search", "Answer"],
+        "tool_results": [{"name": "search", "content": "result"}],
+    }
+
+
+def test_allure_exchange_attaches_agent_tool_evidence(monkeypatch):
+    attached = []
+
+    def fake_attach(body, name, **kwargs):
+        attached.append((name, body, kwargs.get("attachment_type")))
+
+    monkeypatch.setattr(gate.report.allure.dynamic, "title", lambda *_: None)
+    monkeypatch.setattr(gate.report.allure.dynamic, "tag", lambda *_: None)
+    monkeypatch.setattr(gate.report.allure, "attach", fake_attach)
+    actual_tool = ToolCall(name="wikipedia_search", input_parameters={"query": "program evaluation"})
+    case_golden = Golden(
+        name="AGENT-001",
+        input="Explain program evaluation.",
+        expected_output="A systematic evaluation.",
+        additional_metadata={"reference_steps": ["Search", "Answer"]},
+    )
+    response = AppResponse(
+        actual_output="A systematic evaluation.",
+        tools_called=[actual_tool],
+        raw={"tool_results": [{"name": "wikipedia_search", "content": "Search result."}]},
+    )
+
+    gate.report.attach_exchange(case_golden, response)
+
+    names = {name for name, _, _ in attached}
+    assert {
+        "Input",
+        "Actual output",
+        "Expected output",
+        "Actual tool calls",
+        "Reference steps",
+        "Actual tool results",
+    } <= names
+
+
+def test_gate_runs_task_and_plan_metrics_without_agent_trace(monkeypatch, judge):
+    task, plan = build_metrics(
+        ["task_completion", "plan_adherence"],
+        judge,
+        {"task_completion": 0.7, "plan_adherence": 0.7},
+    )
+
+    def extract_task_and_outcome(metric, test_case):
+        return test_case.input, f"Completed with threshold {metric.threshold}."
+
+    def generate_verdicts(metric):
+        return 1.0, f"Task completed at threshold {metric.threshold}."
+
+    def generate_evaluation_steps(metric, multimodal):
+        assert multimodal is False
+        return metric.evaluation_steps
+
+    def evaluate_plan(metric, test_case, **kwargs):
+        assert kwargs["multimodal"] is False
+        steps = test_case.metadata["reference_steps"]
+        return 8, f"Reviewed {len(steps)} steps for {metric.__name__}."
+
+    monkeypatch.setattr(TaskCompletionMetric, "_extract_task_and_outcome", extract_task_and_outcome)
+    monkeypatch.setattr(TaskCompletionMetric, "_generate_verdicts", generate_verdicts)
+    monkeypatch.setattr(GEval, "_generate_evaluation_steps", generate_evaluation_steps)
+    monkeypatch.setattr(GEval, "_evaluate", evaluate_plan)
+    case_golden = Golden(
+        name="AGENT-METRIC-001",
+        input="Explain program evaluation.",
+        expected_output="A systematic assessment.",
+        additional_metadata={"reference_steps": ["Search", "Answer"]},
+    )
+    response = AppResponse(
+        actual_output="A systematic assessment.",
+        tools_called=[ToolCall(name="wikipedia_search", input_parameters={"query": "program evaluation"})],
+        raw={"tool_results": [{"name": "wikipedia_search", "content": "A systematic assessment."}]},
+    )
+
+    rows = gate.check(case_golden, response, [task, plan])
+
+    assert [(row["metric"], row["score"], row["status"]) for row in rows] == [
+        ("Task Completion", 1.0, "Pass"),
+        ("Plan Adherence", 0.8, "Pass"),
+    ]
 
 
 def test_timeout_is_error_not_fail(attached):

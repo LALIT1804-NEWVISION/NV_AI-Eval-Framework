@@ -18,6 +18,15 @@ from nv_eval.reporting import allure as report
 
 def build_test_case(golden: Golden, response: AppResponse) -> LLMTestCase:
     """The golden (written before the run) plus the app's response (which only exists after it)."""
+    metadata = {}
+    golden_metadata = golden.additional_metadata or {}
+    if "reference_steps" in golden_metadata:
+        metadata["reference_steps"] = golden_metadata["reference_steps"]
+    if response.tool_results is not None:
+        metadata["tool_results"] = response.tool_results
+    elif isinstance(response.raw, dict) and "tool_results" in response.raw:
+        metadata["tool_results"] = response.raw["tool_results"]
+
     return LLMTestCase(
         input=golden.input,
         expected_output=golden.expected_output,
@@ -25,6 +34,7 @@ def build_test_case(golden: Golden, response: AppResponse) -> LLMTestCase:
         actual_output=response.actual_output,
         retrieval_context=response.retrieval_context,
         tools_called=response.tools_called,
+        metadata=metadata or None,
         name=golden.name,
     )
 

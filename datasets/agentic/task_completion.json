@@ -1,0 +1,9 @@
+[
+  {
+    "id": "AGENT-TC-001",
+    "input": "What is photosynthesis?",
+    "expected_output": "Photosynthesis is how plants use sunlight, water, and carbon dioxide to make sugar (food). Oxygen is released as a by-product.",
+    "metrics": ["task_completion"],
+    "priority": "high"
+  }
+]

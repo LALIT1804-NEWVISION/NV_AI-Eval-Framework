@@ -7,7 +7,9 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def restore_judge_retry_env(monkeypatch):
-    """get_judge() writes DEEPEVAL_RETRY_MAX_ATTEMPTS into os.environ. setenv records the value from before the
-    test, even "not set", and pytest puts it back afterwards, so nothing leaks into later tests.
-    delenv(..., raising=False) would record nothing when the variable is unset, and the value would leak."""
+    """get_judge() writes DeepEval timeout/retry settings into os.environ; restore them after each test."""
     monkeypatch.setenv("DEEPEVAL_RETRY_MAX_ATTEMPTS", os.environ.get("DEEPEVAL_RETRY_MAX_ATTEMPTS", "2"))
+    monkeypatch.setenv(
+        "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE",
+        os.environ.get("DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE", "180"),
+    )

@@ -20,6 +20,9 @@ class AppResponse:
     tools_called: list[ToolCall] | None = None  # deepeval.test_case.ToolCall
     latency_ms: float | None = None
     raw: Any = None  # untouched reply, for debugging
+    session_id: str | None = None
+    question: str | None = None
+    tool_results: Any = None
 
 
 class BaseAdapter(ABC):
@@ -28,5 +31,5 @@ class BaseAdapter(ABC):
     name: str
 
     @abstractmethod
-    def ask(self, input: str) -> AppResponse:
+    def ask(self, input: str, *, test_case_id: str | None = None) -> AppResponse:
         """Send one input to the app and return its reply as an AppResponse."""

@@ -17,6 +17,13 @@ def get_judge(settings: dict) -> DeepEvalBaseLLM:
     # OllamaModel has no retry option. DeepEval reads this variable from the process environment on every attempt,
     # so it applies to the whole process. It counts TOTAL attempts (2 = 1 try + 1 retry); only timeouts are retried.
     os.environ["DEEPEVAL_RETRY_MAX_ATTEMPTS"] = str(judge.get("max_attempts", 2))
+    per_attempt_timeout = judge.get("deepeval_per_attempt_timeout_seconds")
+    if per_attempt_timeout is not None:
+        if not isinstance(per_attempt_timeout, (int, float)) or isinstance(per_attempt_timeout, bool):
+            raise ValueError("judge.deepeval_per_attempt_timeout_seconds must be a positive number")
+        if per_attempt_timeout <= 0:
+            raise ValueError("judge.deepeval_per_attempt_timeout_seconds must be a positive number")
+        os.environ["DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE"] = str(per_attempt_timeout)
 
     provider = judge.get("provider")
     if provider == "ollama":
