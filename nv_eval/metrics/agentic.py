@@ -1,6 +1,7 @@
 """Agentic metric builders."""
 
 from deepeval.metrics import ArgumentCorrectnessMetric, GEval, TaskCompletionMetric
+from deepeval.test_case import SingleTurnParams
 
 from nv_eval.metrics.registry import register_metric
 

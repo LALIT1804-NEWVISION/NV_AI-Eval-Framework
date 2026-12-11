@@ -65,8 +65,8 @@ class ConstantMetric(BaseMetric):
 def test_all_metrics_registered():
     # == and not "in": a name left behind by another test would fail this
     assert registered_metrics() == [
-        "argument_correctness",
         "answer_relevancy",
+        "argument_correctness",
         "contextual_precision",
         "contextual_recall",
         "faithfulness",
@@ -85,7 +85,7 @@ def test_unknown_metric_raises_and_lists_registered(offline_judge):
     with pytest.raises(
         KeyError,
         match=(
-            "Unknown metric 'faithfulnes'.*argument_correctness, answer_relevancy, contextual_precision, "
+            "Unknown metric 'faithfulnes'.*answer_relevancy, argument_correctness, contextual_precision, "
             "contextual_recall, faithfulness, plan_adherence, task_completion"
         ),
     ):
@@ -96,7 +96,7 @@ def test_missing_threshold_raises_no_default(offline_judge):
     with pytest.raises(
         KeyError,
         match=(
-            "No threshold for metric 'faithfulness'.*argument_correctness, answer_relevancy, contextual_precision, "
+            "No threshold for metric 'faithfulness'.*answer_relevancy, argument_correctness, contextual_precision, "
             "contextual_recall, faithfulness, plan_adherence, task_completion"
         )
     ):
