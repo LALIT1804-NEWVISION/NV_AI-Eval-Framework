@@ -14,6 +14,7 @@ from tenacity import RetryError
 
 from nv_eval.adapters.base import AppResponse
 from nv_eval.reporting import allure as report
+from nv_eval.reporting.run_history import record_metric_rows
 
 
 def build_test_case(golden: Golden, response: AppResponse) -> LLMTestCase:
@@ -78,6 +79,7 @@ def check(golden, response, metrics) -> list[dict]:
         raise  # unchanged, so Allure marks it "broken"
     finally:
         rows = metric_rows(metrics, error)
+        record_metric_rows(golden, rows)
         report.attach_metric_table(rows)
     return rows
 

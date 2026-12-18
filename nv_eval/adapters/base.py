@@ -23,6 +23,8 @@ class AppResponse:
     session_id: str | None = None
     question: str | None = None
     tool_results: Any = None
+    retrieval_context_raw: Any = None
+    tool_calls_raw: Any = None
 
 
 class BaseAdapter(ABC):

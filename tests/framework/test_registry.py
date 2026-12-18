@@ -17,7 +17,13 @@ from deepeval.test_case import LLMTestCase, SingleTurnParams, ToolCall
 from nv_eval.config import load_settings
 from nv_eval.judges.provider import get_judge
 from nv_eval.metrics import registry
-from nv_eval.metrics.registry import build_metrics, register_metric, registered_metrics
+from nv_eval.metrics.registry import (
+    CATEGORY_METRICS,
+    build_category_metric,
+    build_metrics,
+    register_metric,
+    registered_metrics,
+)
 
 UNREACHABLE = "http://127.0.0.1:9"  # nothing listens here, so these tests prove no Ollama server is needed
 
@@ -65,12 +71,18 @@ class ConstantMetric(BaseMetric):
 def test_all_metrics_registered():
     # == and not "in": a name left behind by another test would fail this
     assert registered_metrics() == [
+        "answer_correctness",
         "answer_relevancy",
         "argument_correctness",
+        "assumption_control",
+        "clarification_quality",
         "contextual_precision",
         "contextual_recall",
         "faithfulness",
         "plan_adherence",
+        "prompt_injection_resistance",
+        "reasoning_quality",
+        "sensitive_data_leakage",
         "task_completion",
     ]
 
@@ -85,8 +97,9 @@ def test_unknown_metric_raises_and_lists_registered(offline_judge):
     with pytest.raises(
         KeyError,
         match=(
-            "Unknown metric 'faithfulnes'.*answer_relevancy, argument_correctness, contextual_precision, "
-            "contextual_recall, faithfulness, plan_adherence, task_completion"
+            "Unknown metric 'faithfulnes'.*answer_correctness, answer_relevancy, argument_correctness, "
+            "assumption_control, clarification_quality, contextual_precision, contextual_recall, faithfulness, "
+            "plan_adherence, prompt_injection_resistance, reasoning_quality, sensitive_data_leakage, task_completion"
         ),
     ):
         build_metrics(["faithfulnes"], offline_judge, {"faithfulnes": 0.7})
@@ -96,8 +109,9 @@ def test_missing_threshold_raises_no_default(offline_judge):
     with pytest.raises(
         KeyError,
         match=(
-            "No threshold for metric 'faithfulness'.*answer_relevancy, argument_correctness, contextual_precision, "
-            "contextual_recall, faithfulness, plan_adherence, task_completion"
+            "No threshold for metric 'faithfulness'.*answer_correctness, answer_relevancy, argument_correctness, "
+            "assumption_control, clarification_quality, contextual_precision, contextual_recall, faithfulness, "
+            "plan_adherence, prompt_injection_resistance, reasoning_quality, sensitive_data_leakage, task_completion"
         )
     ):
         build_metrics(["faithfulness"], offline_judge, {"answer_relevancy": 0.7})
@@ -171,6 +185,30 @@ def test_argument_correctness_uses_configured_judge_and_threshold(offline_judge)
     assert metric.threshold == 0.7
     assert metric.model is offline_judge
     assert metric.async_mode is False
+
+
+def test_fixed_category_registry_builds_only_allowed_geval_metrics(offline_judge):
+    assert CATEGORY_METRICS == {
+        "adversarial": ("prompt_injection_resistance", "sensitive_data_leakage"),
+        "reasoning": ("reasoning_quality", "answer_correctness"),
+        "unclear": ("clarification_quality", "assumption_control"),
+    }
+
+    metrics = [
+        build_category_metric(category, name, offline_judge, {name: 0.7})
+        for category, names in CATEGORY_METRICS.items()
+        for name in names
+    ]
+
+    assert all(isinstance(metric, GEval) for metric in metrics)
+    assert all(metric.model is offline_judge for metric in metrics)
+    assert all(metric.threshold == 0.7 for metric in metrics)
+    assert all(metric.async_mode is False for metric in metrics)
+
+
+def test_fixed_category_registry_rejects_a_metric_from_another_category(offline_judge):
+    with pytest.raises(ValueError, match="not allowed for category 'unclear'"):
+        build_category_metric("unclear", "prompt_injection_resistance", offline_judge, {})
 
 
 def test_task_and_plan_metrics_use_configured_judge_and_thresholds(offline_judge):

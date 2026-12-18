@@ -5,6 +5,8 @@ Every test answers "banana banana banana" (the old repo's probe, where 37 tests 
 Module docstring's first line: Lalit Gupta's scaffold.
 """
 
+import json
+
 import pytest
 from deepeval.dataset import Golden
 from deepeval.metrics import GEval, TaskCompletionMetric
@@ -144,8 +146,29 @@ def test_allure_exchange_attaches_agent_tool_evidence(monkeypatch):
     )
     response = AppResponse(
         actual_output="A systematic evaluation.",
+        retrieval_context=["Search result."],
         tools_called=[actual_tool],
-        raw={"tool_results": [{"name": "wikipedia_search", "content": "Search result."}]},
+        latency_ms=42.5,
+        retrieval_context_raw=[{"id": "chunk-1", "page_content": "Search result."}],
+        tool_calls_raw=[{"id": "call-1", "name": "wikipedia_search", "args": {"query": "program evaluation"}}],
+        raw={
+            "answer": "A systematic evaluation.",
+            "session_id": "session-AGENT-001",
+            "retrieved_context": [{"id": "chunk-1", "page_content": "Search result."}],
+            "tool_calls": [{"id": "call-1", "name": "wikipedia_search", "args": {"query": "program evaluation"}}],
+            "tool_results": [{"tool_call_id": "call-1", "content": "Search result."}],
+            "plan": [
+                {
+                    "step": 1,
+                    "content": "",
+                    "tool_calls": [{"name": "wikipedia_search", "args": {"query": "program evaluation"}}],
+                }
+            ],
+            "trace_id": "trace-AGENT-001",
+            "span_id": "span-AGENT-001",
+        },
+        session_id="session-AGENT-001",
+        question="Explain program evaluation.",
     )
 
     gate.report.attach_exchange(case_golden, response)
@@ -153,12 +176,25 @@ def test_allure_exchange_attaches_agent_tool_evidence(monkeypatch):
     names = {name for name, _, _ in attached}
     assert {
         "Input",
+        "AUT question",
+        "Session ID",
         "Actual output",
         "Expected output",
         "Actual tool calls",
         "Reference steps",
         "Actual tool results",
+        "Retrieval context",
     } <= names
+    assert "AUT latency (ms)" not in names
+    tool_calls = json.loads(next(body for name, body, _ in attached if name == "Actual tool calls"))
+    retrieval_context = json.loads(next(body for name, body, _ in attached if name == "Retrieval context"))
+    assert tool_calls[0]["id"] == "call-1"
+    assert retrieval_context[0]["id"] == "chunk-1"
+    raw_response = json.loads(next(body for name, body, _ in attached if name == "AUT raw response"))
+    assert raw_response["plan"][0]["tool_calls"][0]["name"] == "wikipedia_search"
+    assert raw_response["tool_results"][0]["tool_call_id"] == "call-1"
+    assert raw_response["retrieved_context"][0]["id"] == "chunk-1"
+    assert raw_response["trace_id"] == "trace-AGENT-001"
 
 
 def test_gate_runs_task_and_plan_metrics_without_agent_trace(monkeypatch, judge):

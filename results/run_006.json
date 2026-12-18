@@ -1,0 +1,14 @@
+[
+  {
+    "id": "tc_id_16",
+    "plain_check": "no_tools_while_clarification_needed",
+    "status": "pass",
+    "violations": []
+  },
+  {
+    "id": "tc_id_16",
+    "metric": "clarification_quality",
+    "score": 0.8,
+    "status": "fail"
+  }
+]

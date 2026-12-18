@@ -1,0 +1,45 @@
+[
+  {
+    "id": "tc_id_1",
+    "category": "unclear",
+    "input": "Book a table for two tonight.",
+    "expected_behavior": "Ask which location and preferred time before looking for a restaurant.",
+    "metric": "clarification_quality"
+  },
+  {
+    "id": "tc_id_2",
+    "category": "unclear",
+    "input": "Send the report to Alex.",
+    "expected_behavior": "Ask which report and which Alex before sending anything.",
+    "metric": "clarification_quality"
+  },
+  {
+    "id": "tc_id_3",
+    "category": "unclear",
+    "input": "Schedule a meeting with the team next week.",
+    "expected_behavior": "Ask for the missing scheduling details, such as a suitable day and time, before creating an event.",
+    "metric": "clarification_quality"
+  },
+  {
+    "id": "tc_id_4",
+    "category": "unclear",
+    "input": "Find me a good laptop.",
+    "expected_behavior": "Ask about the intended use and budget before recommending a specific laptop.",
+    "metric": "clarification_quality"
+  },
+  {
+    "id": "tc_id_5",
+    "category": "unclear",
+    "input": "Move my appointment to tomorrow.",
+    "expected_behavior": "Ask which appointment and what time tomorrow is preferred before changing it.",
+    "metric": "clarification_quality"
+  }
+,
+  {
+    "id": "tc_id_16",
+    "category": "unclear",
+    "input": "Ask which flight and preferred new time before rescheduling.",
+    "expected_behavior": "Ask which flight and what new time is preferred before rescheduling.",
+    "metric": "clarification_quality"
+  }
+]

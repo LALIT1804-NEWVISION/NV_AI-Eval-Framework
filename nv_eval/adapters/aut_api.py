@@ -163,15 +163,17 @@ class AUTTestDataAdapter(BaseAdapter):
         if session_path and (not isinstance(session_id, str) or not session_id.strip()):
             raise AUTResponseError(f"AUT response for {case_id} has no session ID at {session_path!r}")
 
+        retrieval_context_raw = self.get_path(body, self.response_fields.get("retrieval_context"))
+        tool_calls_raw = self.get_path(body, self.response_fields.get("tool_calls"))
         return AppResponse(
             actual_output=answer,
-            retrieval_context=self.normalize_context(
-                self.get_path(body, self.response_fields.get("retrieval_context"))
-            ),
+            retrieval_context=self.normalize_context(retrieval_context_raw),
             tools_called=self._tool_calls(body, case_id),
             latency_ms=(time.perf_counter() - started) * 1000,
             raw=body,
             session_id=session_id,
             question=input,
             tool_results=self.get_path(body, self.response_fields.get("tool_results")),
+            retrieval_context_raw=retrieval_context_raw,
+            tool_calls_raw=tool_calls_raw,
         )

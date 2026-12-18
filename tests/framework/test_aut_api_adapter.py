@@ -31,8 +31,8 @@ def test_adapter_maps_aut_response_and_sends_case_id():
         {
             "answer": "The answer.",
             "session_id": "session-123",
-            "retrieved_context": [{"page_content": "A source."}],
-            "tool_calls": [{"name": "search", "args": {"query": "topic"}}],
+            "retrieved_context": [{"id": "chunk-123", "page_content": "A source."}],
+            "tool_calls": [{"id": "call-123", "name": "search", "args": {"query": "topic"}}],
             "tool_results": [{"content": "A source."}],
         }
     )
@@ -53,6 +53,9 @@ def test_adapter_maps_aut_response_and_sends_case_id():
     assert response.question == "Question?"
     assert response.session_id == "session-123"
     assert response.retrieval_context == ["A source."]
+    assert response.retrieval_context_raw == [{"id": "chunk-123", "page_content": "A source."}]
+    assert response.raw["retrieved_context"] == [{"id": "chunk-123", "page_content": "A source."}]
+    assert response.tool_calls_raw == [{"id": "call-123", "name": "search", "args": {"query": "topic"}}]
     assert [(call.name, call.input_parameters) for call in response.tools_called] == [
         ("search", {"query": "topic"})
     ]

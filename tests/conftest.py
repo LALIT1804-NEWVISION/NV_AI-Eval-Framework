@@ -8,8 +8,9 @@ from nv_eval.adapters.base import AppResponse
 from nv_eval.config import ROOT, load_settings
 from nv_eval.data.loader import load_goldens, select
 from nv_eval.judges.provider import describe_judge, get_judge
-from nv_eval.metrics.registry import registered_metrics
+from nv_eval.metrics.registry import registered_metrics, validate_category_metric
 from nv_eval.reporting.allure import write_run_metadata
+from nv_eval.reporting.run_history import reset_run_history, write_run_history
 
 _SELECTED = pytest.StashKey[int]()
 
@@ -35,6 +36,11 @@ def pytest_generate_tests(metafunc):
         metric_names=set(registered_metrics()),
         allow_missing_runtime_fields=True,
     )
+    for golden in goldens:
+        metadata = golden.additional_metadata or {}
+        metric = metadata.get("metric")
+        if metric is not None:
+            validate_category_metric(metadata.get("category"), metric)
     get_option = metafunc.config.getoption
     goldens = select(
         goldens,
@@ -50,6 +56,10 @@ def pytest_collection_modifyitems(session, config, items):
     filters = [f"--{name}" for name in ("priority", "category", "tag") if config.getoption(name)]
     if filters and _SELECTED in config.stash and config.stash[_SELECTED] == 0:
         raise pytest.UsageError(f"No goldens match {' '.join(filters)}. Check the spelling against the datasets.")
+
+
+def pytest_sessionstart(session):
+    reset_run_history()
 
 
 @pytest.fixture(scope="session")
@@ -123,6 +133,7 @@ def response(evaluated_case):
 
 
 def pytest_sessionfinish(session, exitstatus):
+    write_run_history()
     results_dir = session.config.getoption("--alluredir", default=None)
     if results_dir:
         settings = load_settings()

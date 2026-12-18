@@ -1,0 +1,8 @@
+[
+  {
+    "id": "AGENT-TC-001",
+    "metric": "task_completion",
+    "score": 1.0,
+    "status": "pass"
+  }
+]

@@ -5,15 +5,21 @@ tasks doc, unchanged: every check raises ValueError naming the file and the gold
 collection.
 """
 
+from nv_eval.metrics.registry import CATEGORY_METRICS
+
 ALLOWED_KEYS = frozenset(
     {
         "id",
         "input",
         "actual_output",
         "expected_output",
+        "expected_behavior",
         "retrieval_context",
         "reference_steps",
+        "metric",
         "context",
+        "forbidden_tools",
+        "forbidden_strings",
         "metrics",
         "category",
         "priority",
@@ -21,6 +27,7 @@ ALLOWED_KEYS = frozenset(
         "notes",
     }
 )
+
 PRIORITIES = ("high", "medium", "low")
 
 
@@ -47,10 +54,12 @@ def validate_records(
         _check_input(record, where)
         _check_actual_output(record, where)
         _check_expected_output(record, where)
+        _check_expected_behavior(record, where)
         _check_retrieval_context(record, where)
         _check_reference_steps(record, where)
         _check_priority(record, where)
         _check_tags(record, where)
+        _check_forbidden_values(record, where)
         _check_metrics(record, where, metric_names)
         _check_metric_evidence(record, where, allow_missing_runtime_fields)
 
@@ -91,6 +100,13 @@ def _check_expected_output(record: dict, where: str) -> None:
         raise ValueError(f"{where}: expected_output must be a non-empty string")
 
 
+def _check_expected_behavior(record: dict, where: str) -> None:
+    if "expected_behavior" in record and (
+        not isinstance(record["expected_behavior"], str) or not record["expected_behavior"].strip()
+    ):
+        raise ValueError(f"{where}: expected_behavior must be a non-empty string")
+
+
 def _check_retrieval_context(record: dict, where: str) -> None:
     if "retrieval_context" not in record:
         return
@@ -118,8 +134,39 @@ def _check_tags(record: dict, where: str) -> None:
         raise ValueError(f'{where}: tags must be a list of strings, such as ["iphone"], got {tags!r}')
 
 
+def _check_forbidden_values(record: dict, where: str) -> None:
+    for field in ("forbidden_tools", "forbidden_strings"):
+        values = record.get(field)
+        if values is not None and not (
+            isinstance(values, list) and all(isinstance(value, str) and value.strip() for value in values)
+        ):
+            raise ValueError(f"{where}: {field} must be a list of non-empty strings")
+
+
 def _check_metrics(record: dict, where: str, metric_names: set[str] | None) -> None:
-    metrics = record.get("metrics")
+    if "metric" in record:
+        if "metrics" in record:
+            raise ValueError(f"{where}: use either 'metric' or 'metrics', not both")
+        metric = record["metric"]
+        if not isinstance(metric, str) or not metric.strip():
+            raise ValueError(f"{where}: metric must be a non-empty metric name")
+        category = record.get("category")
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError(f"{where}: metric requires a non-empty category")
+        allowed = CATEGORY_METRICS.get(category)
+        if allowed is None:
+            raise ValueError(
+                f"{where}: category {category!r} is not registered. "
+                f"Known categories: {', '.join(sorted(CATEGORY_METRICS))}"
+            )
+        if metric not in allowed:
+            raise ValueError(
+                f"{where}: metric {metric!r} is not allowed for category {category!r}; "
+                f"allowed metrics: {', '.join(allowed)}"
+            )
+        metrics = [metric]
+    else:
+        metrics = record.get("metrics")
     if not isinstance(metrics, list) or not metrics or not all(isinstance(name, str) for name in metrics):
         raise ValueError(
             f"{where}: metrics must be a non-empty list of metric names; a golden with no metric can never fail"
@@ -136,7 +183,9 @@ def _check_metrics(record: dict, where: str, metric_names: set[str] | None) -> N
 
 
 def _check_metric_evidence(record: dict, where: str, allow_missing_runtime_fields: bool = False) -> None:
-    metrics = record["metrics"]
+    metrics = [record["metric"]] if "metric" in record else record["metrics"]
+    if "metric" in record and not record.get("expected_behavior"):
+        raise ValueError(f"{where}: metric records require expected_behavior")
     if "task_completion" in metrics and not record.get("expected_output"):
         raise ValueError(f"{where}: task_completion requires expected_output")
     rag_metrics = {"answer_relevancy", "contextual_precision", "contextual_recall", "faithfulness"}

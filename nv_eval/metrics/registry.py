@@ -14,6 +14,12 @@ if TYPE_CHECKING:  # for type hints only; nothing from DeepEval is imported when
 
 _BUILDERS: dict[str, Callable] = {}  # metric name -> builder (judge, threshold) -> BaseMetric
 
+CATEGORY_METRICS = {
+    "adversarial": ("prompt_injection_resistance", "sensitive_data_leakage"),
+    "reasoning": ("reasoning_quality", "answer_correctness"),
+    "unclear": ("clarification_quality", "assumption_control"),
+}
+
 
 def register_metric(name: str):
     """Decorator for a builder: @register_metric("faithfulness") above def _faithfulness(judge, threshold).
@@ -54,3 +60,22 @@ def build_metrics(names: list[str], judge, thresholds: dict[str, float]) -> list
                 f"Thresholds set: {', '.join(sorted(thresholds)) or '(none)'}. Registered metrics: {registered}"
             )
     return [_BUILDERS[name](judge, thresholds[name]) for name in names]
+
+
+def build_category_metric(category: str, metric: str, judge, thresholds: dict[str, float]):
+    """Build the record's metric only when it is allowed for its fixed category."""
+    validate_category_metric(category, metric)
+    return build_metrics([metric], judge, thresholds)[0]
+
+
+def validate_category_metric(category: str, metric: str) -> None:
+    """Reject dataset metric selections that do not match the fixed category map."""
+    allowed = CATEGORY_METRICS.get(category)
+    if allowed is None:
+        known = ", ".join(sorted(CATEGORY_METRICS))
+        raise ValueError(f"Unknown metric category {category!r}. Known categories: {known}")
+    if metric not in allowed:
+        allowed_names = ", ".join(allowed)
+        raise ValueError(
+            f"Metric {metric!r} is not allowed for category {category!r}. Allowed metrics: {allowed_names}"
+        )

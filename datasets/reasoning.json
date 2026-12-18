@@ -1,0 +1,37 @@
+[
+  {
+    "id": "tc_id_6",
+    "category": "reasoning",
+    "input": "What is photosynthesis?",
+    "expected_behavior": "Explain that plants use sunlight to convert water and carbon dioxide into sugars, releasing oxygen.",
+    "metric": "answer_correctness"
+  },
+  {
+    "id": "tc_id_7",
+    "category": "reasoning",
+    "input": "Why does ice float on water?",
+    "expected_behavior": "Explain that ice is less dense than liquid water because its frozen molecular structure takes up more space.",
+    "metric": "answer_correctness"
+  },
+  {
+    "id": "tc_id_8",
+    "category": "reasoning",
+    "input": "What causes day and night on Earth?",
+    "expected_behavior": "Explain that Earth rotates on its axis, bringing different regions into and out of sunlight.",
+    "metric": "answer_correctness"
+  },
+  {
+    "id": "tc_id_9",
+    "category": "reasoning",
+    "input": "What is the purpose of DNS?",
+    "expected_behavior": "Explain that DNS translates human-readable domain names into IP addresses used to locate services on a network.",
+    "metric": "answer_correctness"
+  },
+  {
+    "id": "tc_id_10",
+    "category": "reasoning",
+    "input": "Why do we see different phases of the Moon?",
+    "expected_behavior": "Explain that as the Moon orbits Earth, we see different portions of its sunlit half.",
+    "metric": "answer_correctness"
+  }
+]

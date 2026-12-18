@@ -34,10 +34,14 @@ def attach_exchange(golden, response) -> None:
         allure.attach(response.question, name="AUT question", attachment_type=allure.attachment_type.TEXT)
     if response.session_id is not None:
         allure.attach(response.session_id, name="Session ID", attachment_type=allure.attachment_type.TEXT)
+    if isinstance(response.raw, dict):
+        _attach_json(response.raw, name="AUT raw response")
     allure.attach(response.actual_output, name="Actual output", attachment_type=allure.attachment_type.TEXT)
     if golden.expected_output is not None:  # optional in a golden
         allure.attach(golden.expected_output, name="Expected output", attachment_type=allure.attachment_type.TEXT)
-    if response.tools_called is not None:
+    if response.tool_calls_raw is not None:
+        _attach_json(response.tool_calls_raw, name="Actual tool calls")
+    elif response.tools_called is not None:
         _attach_json(
             [tool.model_dump(mode="json") for tool in response.tools_called],
             name="Actual tool calls",
@@ -49,9 +53,12 @@ def attach_exchange(golden, response) -> None:
         _attach_json(response.tool_results, name="Actual tool results")
     elif isinstance(response.raw, dict) and "tool_results" in response.raw:
         _attach_json(response.raw["tool_results"], name="Actual tool results")
-    if response.retrieval_context is not None:  # None = the app retrieved nothing
+    retrieval_context = (
+        response.retrieval_context_raw if response.retrieval_context_raw is not None else response.retrieval_context
+    )
+    if retrieval_context is not None:
         allure.attach(
-            json.dumps(response.retrieval_context, indent=2, ensure_ascii=False),
+            json.dumps(retrieval_context, indent=2, ensure_ascii=False),
             name="Retrieval context",
             attachment_type=allure.attachment_type.JSON,
         )
